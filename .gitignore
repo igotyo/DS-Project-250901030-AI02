@@ -10,3 +10,5 @@ __pycache__/
 *.zip
 *.bundle
 /tmp/
+
+/otp_tests_san*
