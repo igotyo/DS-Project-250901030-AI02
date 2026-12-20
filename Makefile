@@ -26,3 +26,7 @@ plots:
 	$(PYTHON) benchmarks/plot.py
 clean:
 	$(PYTHON) -c "from pathlib import Path; [p.unlink() for p in Path('.').glob('otp_*') if p.is_file()]"
+.PHONY: allocation-test
+allocation-test:
+	$(CXX) $(CXXFLAGS) tests/test_allocations.cpp -o otp_alloc_tests$(EXT)
+	./otp_alloc_tests$(EXT)

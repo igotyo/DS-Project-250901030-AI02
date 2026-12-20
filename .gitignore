@@ -12,3 +12,5 @@ __pycache__/
 /tmp/
 
 /otp_tests_san*
+
+/otp_alloc_tests*
