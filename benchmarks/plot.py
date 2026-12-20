@@ -37,7 +37,7 @@ def main():
         axs[0].set_ylabel(label); axs[0].legend(fontsize=9)
         fig.savefig(a.out/file,dpi=200,bbox_inches="tight"); plt.close(fig)
     max_n=max(int(r["n"]) for r in rows)
-    fig,axs=plt.subplots(1,3,figsize=(11,3.3),sharey=True,layout="constrained")
+    fig,axs=plt.subplots(1,3,figsize=(11,3.55),sharey=True,layout="constrained")
     kinds=("issue","verify","revoke","sweep"); width=.24
     for ax,(work,title) in zip(axs,MIXES.items()):
         for j,(s,name) in enumerate(NAMES.items()):
@@ -48,7 +48,9 @@ def main():
             ax.bar([i+(j-1)*width for i in range(4)],y,width,label=name,color=COLORS[s])
         ax.set_title(title,loc="left",fontweight="bold"); ax.set_xticks(range(4),kinds)
         ax.set_yscale("log")
-    axs[0].set_ylabel("Median total / count (us/op)"); axs[0].legend(fontsize=9)
+    axs[0].set_ylabel("Median total / count (us/op)")
+    handles,labels=axs[0].get_legend_handles_labels()
+    fig.legend(handles,labels,loc="outside lower center",ncol=3,fontsize=9,frameon=False)
     fig.suptitle(f"Per-operation timings · N={max_n:,}",fontweight="bold")
     fig.savefig(a.out/"per_operation.png",dpi=200,bbox_inches="tight"); plt.close(fig)
 if __name__=="__main__": main()
