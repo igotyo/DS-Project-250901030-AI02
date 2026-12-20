@@ -16,7 +16,7 @@ def main():
     p.add_argument("--out",type=Path,default=Path("benchmarks/results"))
     a=p.parse_args(); a.out.mkdir(parents=True,exist_ok=True)
     with a.input.open() as f: rows=list(csv.DictReader(f))
-    plt.rcParams.update({"font.size":10,"axes.spines.top":False,"axes.spines.right":False,
+    plt.rcParams.update({"font.size":11,"axes.spines.top":False,"axes.spines.right":False,
                          "axes.grid":True,"grid.alpha":.23,"figure.facecolor":"white"})
     for field,label,file,log in [
         ("mixed_ms","Mixed operations (ms)","time_vs_n.png",True),
@@ -34,7 +34,7 @@ def main():
             ax.set_xlabel("Initial records (N)")
             ax.set_xticks([10000,25000,50000,100000],["10k","25k","50k","100k"])
             if log: ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xticks([10000,25000,50000,100000],["10k","25k","50k","100k"])
-        axs[0].set_ylabel(label); axs[0].legend(fontsize=8)
+        axs[0].set_ylabel(label); axs[0].legend(fontsize=9)
         fig.savefig(a.out/file,dpi=200,bbox_inches="tight"); plt.close(fig)
     max_n=max(int(r["n"]) for r in rows)
     fig,axs=plt.subplots(1,3,figsize=(11,3.3),sharey=True,layout="constrained")
@@ -48,7 +48,7 @@ def main():
             ax.bar([i+(j-1)*width for i in range(4)],y,width,label=name,color=COLORS[s])
         ax.set_title(title,loc="left",fontweight="bold"); ax.set_xticks(range(4),kinds)
         ax.set_yscale("log")
-    axs[0].set_ylabel("Median total / count (us/op)"); axs[0].legend(fontsize=8)
+    axs[0].set_ylabel("Median total / count (us/op)"); axs[0].legend(fontsize=9)
     fig.suptitle(f"Per-operation timings · N={max_n:,}",fontweight="bold")
     fig.savefig(a.out/"per_operation.png",dpi=200,bbox_inches="tight"); plt.close(fig)
 if __name__=="__main__": main()
