@@ -14,3 +14,5 @@ __pycache__/
 /otp_tests_san*
 
 /otp_alloc_tests*
+/benchmarks/quick/
+/demo.csv
