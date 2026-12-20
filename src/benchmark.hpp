@@ -1,6 +1,7 @@
 #pragma once
 #include "stores.hpp"
 #include "replay.hpp"
+#include "peak_memory.hpp"
 #include <chrono>
 #include <iomanip>
 #include <iostream>
@@ -32,5 +33,7 @@ inline BenchResult benchmark(const std::string& name,const std::string& data,con
         auto bytes=store->memoryBytes(); if(bytes>r.logicalPeak) r.logicalPeak=bytes;
     }
     r.mixedMs=millis(Clock::now()-t);
-    r.finalSize=store->size(); return r;
+    r.finalSize=store->size(); r.peakMB=peakRamMB();
+    if(r.peakMB<0) throw std::runtime_error("OS peak memory measurement failed");
+    return r;
 }
