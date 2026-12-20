@@ -1,0 +1,12 @@
+/build/
+/otp_bench
+/otp_bench.exe
+/otp_tests
+/otp_tests.exe
+*.o
+*.exe
+__pycache__/
+/data_scripts/generated/
+*.zip
+*.bundle
+/tmp/
