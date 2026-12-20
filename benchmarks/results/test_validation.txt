@@ -1,0 +1,13 @@
+Validation performed in the Linux runner:
+- Warning-enabled make all: successful.
+- make test: PASS (all three stores, edge cases and identical sample traces).
+- ./otp_tests data_scripts/generated/otps_10000.csv data_scripts/generated/trace_10000_C.csv: PASS (operation-by-operation cross-check on a full 10,000-op trace).
+- make allocation-test: PASS (allocation count returns to baseline following grow, sweep and destruction).
+- ASAN_OPTIONS=detect_leaks=0 make sanitize: PASS (AddressSanitizer + UndefinedBehaviorSanitizer).
+- Sanitized CLI sample trial: PASS.
+- ASan with detect_leaks=1 initially failed because LeakSanitizer cannot run under the runner's ptrace restrictions. This is an environment limitation, not evidence of a leak; independent allocation-balance tests passed but full LSan remains unverified.
+- Interactive hash issue/verify/reverify/stats demo: PASS.
+- Windows build is supported by Makefile and PSAPI conditional, not executed.
+- Regenerated committed 20-record samples and compared byte-for-byte: PASS.
+- Verified all 12 full traces have 10,000 operations and exact configured workload distributions: PASS.
+- CLI --load, --one with CSV output, menu exit: PASS.
