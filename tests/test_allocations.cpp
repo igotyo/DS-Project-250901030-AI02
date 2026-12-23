@@ -1,25 +1,27 @@
 // Independent allocation-balance test for store lifetimes; not a replacement for LSan.
-#include "../src/stores.hpp"
+#include "../src/experiment.h"
 #include <cassert>
 #include <cstdlib>
 #include <new>
 #include <iostream>
 
-static std::size_t live=0;
+using namespace std;
+
+static size_t live=0;
 #if defined(__GNUC__)
 #define NOINLINE __attribute__((noinline))
 #else
 #define NOINLINE
 #endif
-NOINLINE void* operator new(std::size_t n) {
-    if(void* p=std::malloc(n?n:1)) {++live; return p;}
-    throw std::bad_alloc();
+NOINLINE void* operator new(size_t n) {
+    if(void* p=malloc(n?n:1)) {++live; return p;}
+    throw bad_alloc();
 }
-NOINLINE void* operator new[](std::size_t n) {return ::operator new(n);}
-NOINLINE void operator delete(void* p) noexcept {if(p) {assert(live>0); --live; std::free(p);}}
+NOINLINE void* operator new[](size_t n) {return ::operator new(n);}
+NOINLINE void operator delete(void* p) noexcept {if(p) {assert(live>0); --live; free(p);}}
 NOINLINE void operator delete[](void* p) noexcept {::operator delete(p);}
-NOINLINE void operator delete(void* p,std::size_t) noexcept {::operator delete(p);}
-NOINLINE void operator delete[](void* p,std::size_t) noexcept {::operator delete(p);}
+NOINLINE void operator delete(void* p,size_t) noexcept {::operator delete(p);}
+NOINLINE void operator delete[](void* p,size_t) noexcept {::operator delete(p);}
 
 int main() {
     for (const char* name: {"list","hash","heap"}) {
@@ -36,5 +38,5 @@ int main() {
         }
         assert(live==before);
     }
-    std::cout<<"PASS: allocation balance after resize, purge and destruction\n";
+    cout<<"PASS: allocation balance after resize, purge and destruction\n";
 }

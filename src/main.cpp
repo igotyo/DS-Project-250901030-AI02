@@ -1,92 +1,120 @@
-#include "benchmark.hpp"
-#include <cstdlib>
-#include <fstream>
-#include <sstream>
-#include <limits>
-void printRow(std::ostream& out,const BenchResult& r) {
-    out<<std::fixed<<std::setprecision(6)<<r.bulkMs<<','<<r.mixedMs;
-    for(double x:r.opMs) out<<','<<x;
-    out<<','<<r.logicalPeak<<','<<r.peakMB;
-    for(auto x:r.opCount) out<<','<<x;
-    out<<','<<r.finalSize<<','<<r.digest<<'\n';
+// Main program: numbered menu. Study this file with structures.h.
+#include "experiment.h"
+
+using namespace std;
+
+string ask(const char* question) {
+    cout << question;
+    string answer;
+    if (!getline(cin, answer)) throw runtime_error("Input ended");
+    return answer;
 }
-const char* csvHeader="bulk_ms,mixed_ms,issue_ms,verify_ms,revoke_ms,sweep_ms,logical_peak_bytes,peak_ram_mb,issue_count,verify_count,revoke_count,sweep_count,final_size,digest\n";
-void interactive(const std::string& name,const std::string& file) {
-    auto s=makeStore(name);
-    if(!file.empty()) for(auto& r:loadRecords(file))
-        if(!s->issue(r)) throw std::runtime_error("Duplicate dataset ID");
-    std::cout<<"Loaded "<<s->size()<<" records into "<<name<<"\n"
-        <<"Commands:\n issue ID USER CODE ISSUED TTL SMS|EMAIL|APP\n"
-        <<" verify ID CODE NOW\n revoke ID\n sweep NOW\n stats\n quit\n"
-        <<"Use dataset epoch 1800000000 for sample queries.\n";
-    std::string line;
-    while(std::cout<<"otp> " && std::getline(std::cin,line)) {
+string chooseStore() {
+    cout << "1. Linked list   2. Hash table   3. Min-heap\n";
+    string choice = ask("Choose: ");
+    if (choice == "1") return "list";
+    if (choice == "2") return "hash";
+    if (choice == "3") return "heap";
+    throw runtime_error("Choose 1, 2 or 3");
+}
+
+// Enter one field at a time; no long commands to memorize.
+Record enterOtp() {
+    Record r{};
+    r.otp_id = parseUnsigned(ask("OTP ID: "));
+    r.user_id = parseUnsigned(ask("User ID: "));
+    r.code = parseCode(ask("Six-digit code: "));
+    r.issued_ts = parseTime(ask("Issued time (seconds): "));
+    Time ttl = parseTime(ask("TTL (30-600 seconds): "));
+    if (ttl < 30 || ttl > 600 ||
+        r.issued_ts > numeric_limits<Time>::max() - ttl)
+        throw runtime_error("Invalid TTL or timestamp");
+    r.expiry_ts = r.issued_ts + ttl;
+    r.channel = parseChannel(ask("Channel (SMS/EMAIL/APP): "));
+    r.status = Status::ACTIVE;
+    return r;
+}
+
+void menu(string name = "list", string path = "") {
+    auto store = makeStore(name);
+    if (!path.empty())
+        for (const Record& r : loadRecords(path))
+            if (!store->issue(r)) throw runtime_error("Invalid or duplicate record");
+    while (cin) {
+        cout << "\n===== OTP MANAGEMENT: " << name << " =====\n"
+                  << "1. Choose structure (starts empty)\n"
+                  << "2. Issue OTP\n3. Verify OTP\n4. Revoke OTP\n"
+                  << "5. Sweep expired OTPs\n6. Stats\n"
+                  << "7. Load dataset\n8. Compare / export one run\n"
+                  << "9. Full benchmark\n0. Exit\n";
         try {
-            std::istringstream in(line); std::string op,id,user,code,when,ttl,channel,extra;
-            if(!(in>>op)) continue;
-            if(op=="quit"||op=="exit") break;
-            if(op=="issue" && (in>>id>>user>>code>>when>>ttl>>channel) && !(in>>extra)) {
-                auto now=parseTime(when), t=parseTime(ttl);
-                if(t<30||t>600||now>std::numeric_limits<std::int64_t>::max()-t)
-                    throw std::runtime_error("TTL must be 30..600 seconds and timestamp in range");
-                Record r{parseUnsigned(id),parseUnsigned(user),parseCode(code),now,now+t,parseChannel(channel),Status::ACTIVE};
-                std::cout<<(s->issue(r)?"ISSUED":"REJECTED")<<'\n';
-            } else if(op=="verify" && (in>>id>>code>>when) && !(in>>extra)) {
-                std::cout<<resultName(s->verify(parseUnsigned(id),parseCode(code),parseTime(when)))<<'\n';
-            } else if(op=="revoke" && (in>>id) && !(in>>extra)) {
-                std::cout<<(s->revoke(parseUnsigned(id))?"REVOKED":"NOT ACTIVE / NOT FOUND")<<'\n';
-            } else if(op=="sweep" && (in>>when) && !(in>>extra)) {
-                std::cout<<"Removed "<<s->sweep(parseTime(when))<<'\n';
-            } else if(op=="stats" && !(in>>extra)) {
-                std::cout<<"Records: "<<s->size()<<" | Logical bytes: "<<s->memoryBytes()<<'\n';
-            } else std::cout<<"Invalid command or arguments. See command list above.\n";
-        } catch(const std::exception& e) {std::cout<<"Error: "<<e.what()<<'\n';}
+            string choice = ask("Choice: ");
+            if (choice == "0") break;
+            if (choice == "1") {
+                string next = chooseStore();
+                store = makeStore(next);
+                name = next;
+                path = "";
+            } else if (choice == "2") {
+                cout << (store->issue(enterOtp()) ? "ISSUED" : "REJECTED") << '\n';
+            } else if (choice == "3") {
+                ID id = parseUnsigned(ask("OTP ID: "));
+                Code code = parseCode(ask("Six-digit code: "));
+                Time now = parseTime(ask("Current time: "));
+                cout << resultName(store->verify(id, code, now)) << '\n';
+            } else if (choice == "4") {
+                ID id = parseUnsigned(ask("OTP ID: "));
+                cout << (store->revoke(id) ? "REVOKED" : "NOT ACTIVE / NOT FOUND") << '\n';
+            } else if (choice == "5") {
+                Time now = parseTime(ask("Current time: "));
+                cout << "Removed: " << store->sweep(now) << '\n';
+            } else if (choice == "6") {
+                cout << "Records: " << store->size()
+                          << "\nLogical bytes: " << store->memoryBytes() << '\n';
+            } else if (choice == "7") {
+                string file = ask("Dataset CSV path: ");
+                auto fresh = makeStore(name);
+                for (const Record& r : loadRecords(file))
+                    if (!fresh->issue(r)) throw runtime_error("Invalid or duplicate record");
+                store = move(fresh); // replace only after loading succeeds
+                path = file;
+                cout << "Loaded " << store->size() << " records\n";
+            } else if (choice == "8") {
+                string selected = chooseStore();
+                string data = ask("Dataset CSV path (blank for sample): ");
+                if (data.empty()) data = path.empty() ? "data_scripts/samples/otps_20.csv" : path;
+                string trace = ask("Trace CSV path (blank for sample A): ");
+                if (trace.empty()) trace = "data_scripts/samples/trace_20_A.csv";
+                string out = ask("Export CSV path (blank to skip): ");
+                one(selected, data, trace, out);
+            } else if (choice == "9") {
+                if (full() != 0) cout << "Generate datasets first; see README.\n";
+            } else cout << "Choose 0-9.\n";
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
+        }
     }
 }
-int full() {
-#ifdef _WIN32
-    return std::system("python benchmarks/run.py --exe ./otp_bench.exe");
-#else
-    return std::system("python3 benchmarks/run.py --exe ./otp_bench");
-#endif
-}
-void one(const std::string& name,const std::string& data,const std::string& trace,const std::string& out) {
-    auto r=benchmark(name,data,trace); std::cout<<csvHeader; printRow(std::cout,r);
-    if(!out.empty()) {std::ofstream f(out); if(!f) throw std::runtime_error("Unable to write CSV");
-        f<<csvHeader; printRow(f,r);}
-}
-std::string prompt(const char* label) {
-    std::cout<<label; std::string s; std::getline(std::cin,s); return s;
-}
-void menu() {
-    std::string data="data_scripts/samples/otps_20.csv";
-    while(std::cin) {
-        std::cout<<"\n=== OTP Expiry Management ===\nDataset: "<<data
-          <<"\n1. Load dataset\n2. Full benchmark (generated data)\n3. Run one structure / export CSV"
-          <<"\n4. Interactive store\n0. Exit\n";
-        auto choice=prompt("Choice: ");
-        try {
-            if(choice=="0"||!std::cin) break;
-            if(choice=="1") {auto p=prompt("CSV path: "); auto rows=loadRecords(p); data=p; std::cout<<rows.size()<<" records ready\n";}
-            else if(choice=="2") {if(full()!=0) std::cout<<"Benchmark failed. Generate datasets first.\n";}
-            else if(choice=="3") {auto s=prompt("list/hash/heap: "); auto t=prompt("Trace path: ");
-                auto o=prompt("Export CSV path (blank to skip): "); one(s,data,t,o);}
-            else if(choice=="4") {auto s=prompt("list/hash/heap: "); interactive(s,data);}
-            else std::cout<<"Choose 0-4.\n";
-        } catch(const std::exception& e) {std::cout<<"Error: "<<e.what()<<'\n';}
-    }
-}
-int main(int argc,char** argv) {
+
+// Flags are used by the experiment script; the viva uses the menu.
+int main(int argc, char** argv) {
     try {
-        if(argc==1) {menu(); return 0;}
-        std::string flag=argv[1];
-        if(flag=="--worker" && argc==5) {printRow(std::cout,benchmark(argv[2],argv[3],argv[4])); return 0;}
-        if(flag=="--full" && argc==2) return full()==0?0:1;
-        if(flag=="--one" && (argc==5||argc==6)) {one(argv[2],argv[3],argv[4],argc==6?argv[5]:"");return 0;}
-        if(flag=="--interactive" && (argc==3||argc==4)) {interactive(argv[2],argc==4?argv[3]:"");return 0;}
-        if(flag=="--load" && argc==3) {std::cout<<"Valid records: "<<loadRecords(argv[2]).size()<<'\n';return 0;}
-        std::cout<<"Usage: otp_bench [--full | --load DATA | --one list|hash|heap DATA TRACE [EXPORT.csv]"
-                 <<" | --interactive list|hash|heap [DATA]]\n";
-        return flag=="--help"?0:2;
-    } catch(const std::exception& e) {std::cerr<<"Error: "<<e.what()<<'\n';return 1;}
+        if (argc == 1) { menu(); return 0; }
+        string flag = argv[1];
+        if (flag=="--worker" && argc==5) { printRow(cout, benchmark(argv[2],argv[3],argv[4])); return 0; }
+        if (flag=="--full" && argc==2) return full()==0 ? 0 : 1;
+        if (flag=="--one" && (argc==5||argc==6)) {
+            one(argv[2],argv[3],argv[4],argc==6?argv[5]:""); return 0;
+        }
+        if (flag=="--interactive" && (argc==3||argc==4)) {
+            menu(argv[2],argc==4?argv[3]:""); return 0;
+        }
+        if (flag=="--load" && argc==3) {
+            cout << "Valid records: " << loadRecords(argv[2]).size() << '\n'; return 0;
+        }
+        cout << "Usage: otp_bench [--full | --load DATA | --one STORE DATA TRACE [EXPORT.csv] | --interactive STORE [DATA]]\n";
+        return flag=="--help" ? 0 : 2;
+    } catch (const exception& e) {
+        cerr << "Error: " << e.what() << '\n'; return 1;
+    }
 }
